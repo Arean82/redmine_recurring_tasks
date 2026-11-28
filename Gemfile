@@ -1,4 +1,4 @@
-gem 'deep_cloneable', git: 'https://github.com/moiristo/deep_cloneable.git',  tag: 'v3.2.0'
+gem 'deep_cloneable', path: File.expand_path('vendor/gems/deep_cloneable', __dir__)
 
 group :test do
   gem 'rails-controller-testing'

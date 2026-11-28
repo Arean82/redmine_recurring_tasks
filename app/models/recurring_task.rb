@@ -98,56 +98,48 @@ class RecurringTask < ActiveRecord::Base
 
     settings = Setting.find_by(name: :plugin_redmine_recurring_tasks)&.value || {}
 
-    issue.deep_clone(include: associations, except: %i[parent_id root_id lft rgt created_on updated_on closed_on]) do |original, copy|
-      case original
-      when Issue
-        copy.init_journal(original.author)
-        new_author =
-          if settings['use_anonymous_user']
-            User.anonymous
-          else
-            unless original.author.allowed_to?(:copy_issues, issue.project)
-              raise UnauthorizedError, "User #{original.author.name} (##{original.author.id}) unauthorized to copy issues"
-            end
-            original.author
-          end
-        copy.assigned_to = nil if original.assigned_to.blank? || original.assigned_to.status == User::STATUS_LOCKED || user_not_in_project?(original.assigned_to)
-        copy.custom_field_values = original.custom_field_values.inject({}) { |h, v| h[v.custom_field_id] = v.value; h }
-        copy.author_id = new_author.id
-        copy.tracker_id = original.tracker_id
-        copy.parent_issue_id = original.parent_id
-        copy.done_ratio = 0
-        copy.status_id =
-          case settings['copied_issue_status']
-          when nil
-            copy.new_statuses_allowed_to(original.author).sort_by(&:position).first&.id
-          when '0'
-            original.status_id
-          else
-            settings['copied_issue_status']
-          end
-        copy.attachments = original.attachments.map do |attachement|
-          attachement.copy(container: original)
-        end
-        copy.watcher_user_ids = original.watcher_users.select { |u| u.status == User::STATUS_ACTIVE }.map(&:id)
-
-        copy.start_date = Time.now
-
-        if original.due_date.present?
-          issue_date = (original.start_date || original.created_on).to_date
-          copy.due_date = copy.start_date + (original.due_date - issue_date)
-        end
+    copy = Issue.new.copy_from(issue, attachments: associations.include?(:attachments), subtasks: false)
+    copy.parent_id = nil
+    copy.init_journal(issue.author)
+    new_author =
+      if settings['use_anonymous_user']
+        User.anonymous
       else
-        next
+        unless issue.author.allowed_to?(:copy_issues, issue.project)
+          raise UnauthorizedError, "User #{issue.author.name} (##{issue.author.id}) unauthorized to copy issues"
+        end
+        issue.author
       end
-    end.tap do |copy|
-      copy.save!
-      IssueRelation.create(
-        issue_from_id: issue.id,
-        issue_to_id: copy.id,
-        relation_type: IssueRelation::TYPE_COPIED_TO
-      )
+    copy.assigned_to = nil if issue.assigned_to.blank? || issue.assigned_to.status == User::STATUS_LOCKED || user_not_in_project?(issue.assigned_to)
+    copy.custom_field_values = issue.custom_field_values.inject({}) { |h, v| h[v.custom_field_id] = v.value; h }
+    copy.author_id = new_author.id
+    copy.tracker_id = issue.tracker_id
+    copy.parent_issue_id = issue.parent_id
+    copy.done_ratio = 0
+    copy.status_id =
+      case settings['copied_issue_status']
+      when nil
+        copy.new_statuses_allowed_to(issue.author).sort_by(&:position).first&.id
+      when '0'
+        issue.status_id
+      else
+        settings['copied_issue_status']
+      end
+    copy.watcher_user_ids = issue.watcher_users.select { |u| u.status == User::STATUS_ACTIVE }.map(&:id)
+    copy.start_date = Time.now
+
+    if issue.due_date.present?
+      issue_date = (issue.start_date || issue.created_on).to_date
+      copy.due_date = copy.start_date + (issue.due_date - issue_date)
     end
+
+    copy.save!
+    IssueRelation.create(
+      issue_from_id: issue.id,
+      issue_to_id: copy.id,
+      relation_type: IssueRelation::TYPE_COPIED_TO
+    )
+    copy
   end
 
   # @return [Boolean] boolean result of copy issue and save of schedule last try timestamp
