@@ -1,7 +1,21 @@
 class RecurringTasksController < ApplicationController
   before_action :set_schedule, only: [:edit, :destroy, :update]
-  before_action :set_issue
-  before_action :check_permission
+  before_action :set_issue, except: [:run_now]
+  before_action :check_permission, except: [:run_now]
+  before_action :require_admin, only: [:run_now]
+
+  def run_now
+    count = 0
+    RecurringTask.find_each do |task|
+      if task.respond_to?(:need_to_execute?) ? task.need_to_execute? : true
+        task.execute
+        count += 1
+      end
+    end
+    render json: { status: 'ok', executed: count }
+  rescue => e
+    render json: { status: 'error', message: e.message }, status: :unprocessable_entity
+  end
 
   def new
     existing_schedule = RecurringTask.find_by(issue: @issue)

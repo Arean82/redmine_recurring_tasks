@@ -19,3 +19,35 @@
   <%= label_tag 'settings[use_anonymous_user]', l(:settings_use_anonymous_user) %>
   <%= check_box_tag 'settings[use_anonymous_user]', 1, @settings[:use_anonymous_user] %>
 </p>
+<p>
+  <label>Manual Execution (No CLI)</label>
+  <button type="button" id="rt-run-now-btn" class="button">Run Due Recurring Tasks Now</button>
+  <span id="rt-run-now-status" style="margin-left: 10px; font-weight: 600;"></span>
+</p>
+<script>
+  (function() {
+    var btn = document.getElementById('rt-run-now-btn');
+    var status = document.getElementById('rt-run-now-status');
+    if (!btn) return;
+    btn.addEventListener('click', function() {
+      btn.disabled = true;
+      status.textContent = 'Running...';
+      var token = document.querySelector('meta[name="csrf-token"]');
+      fetch('<%= run_now_recurring_tasks_path %>', {
+        method: 'POST',
+        headers: {
+          'X-CSRF-Token': token ? token.getAttribute('content') : '',
+          'Accept': 'application/json'
+        }
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        status.textContent = data.status === 'ok'
+          ? ('Executed ' + data.executed + ' recurring task(s).')
+          : ('Error: ' + (data.message || 'Failed'));
+      })
+      .catch(function() { status.textContent = 'Request failed.'; })
+      .finally(function() { btn.disabled = false; });
+    });
+  })();
+</script>
