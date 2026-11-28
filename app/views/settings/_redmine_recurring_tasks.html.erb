@@ -20,6 +20,15 @@
   <%= check_box_tag 'settings[use_anonymous_user]', 1, @settings[:use_anonymous_user] %>
 </p>
 <p>
+  <%= label_tag 'settings[auto_run_enabled]', 'Enable In-App Auto-Scheduler (No Cron Needed)' %>
+  <%= hidden_field_tag 'settings[auto_run_enabled]', '0' %>
+  <%= check_box_tag 'settings[auto_run_enabled]', '1', @settings[:auto_run_enabled].to_s == '1' %>
+</p>
+<p>
+  <%= label_tag 'settings[auto_run_interval]', 'Auto-Scheduler Interval (minutes)' %>
+  <%= number_field_tag 'settings[auto_run_interval]', (@settings[:auto_run_interval] || 60), min: 1, style: 'width: 80px;' %>
+</p>
+<p>
   <label>Manual Execution (No CLI)</label>
   <button type="button" id="rt-run-now-btn" class="button">Run Due Recurring Tasks Now</button>
   <span id="rt-run-now-status" style="margin-left: 10px; font-weight: 600;"></span>

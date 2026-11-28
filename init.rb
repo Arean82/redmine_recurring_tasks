@@ -13,6 +13,29 @@ register_after_redmine_initialize_proc.call do
   Dir.glob(File.dirname(__FILE__) + paths).each do |file|
     require_dependency file
   end
+
+  if defined?(Rails::Server) && !@rt_scheduler_started
+    @rt_scheduler_started = true
+    Thread.new do
+      loop do
+        begin
+          settings = Setting.plugin_redmine_recurring_tasks || {}
+          interval = [settings['auto_run_interval'].to_i, 1].max
+          sleep(interval * 60)
+          next unless settings['auto_run_enabled'].to_s == '1'
+
+          ActiveRecord::Base.connection_pool.with_connection do
+            RecurringTask.find_each do |task|
+              task.execute if task.respond_to?(:need_to_execute?) ? task.need_to_execute? : false
+            end
+          end
+        rescue StandardError => e
+          Rails.logger.error("[redmine_recurring_tasks] Auto-scheduler error: #{e.message}") if defined?(Rails.logger)
+          sleep(60)
+        end
+      end
+    end
+  end
 end
 
 Rails.application.config.eager_load_paths += Dir.glob("#{Rails.application.config.root}/plugins/redmine_recurring_tasks/{lib,app/models,app/controllers,app/workers}")
@@ -30,7 +53,9 @@ Redmine::Plugin.register :redmine_recurring_tasks do
   settings(
     default: {
       'associations' => RedmineRecurringTasks.issue_associations,
-      'use_anonymous_user' => 1
+      'use_anonymous_user' => 1,
+      'auto_run_enabled' => '1',
+      'auto_run_interval' => '60'
     },
     partial: 'settings/redmine_recurring_tasks'
   )
