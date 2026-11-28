@@ -1,0 +1,45 @@
+language: ruby
+rvm:
+  - 2.4.9
+  - 2.6.5
+  - 2.7.2
+  - 3.3.10
+
+addons:
+  postgresql: "11.22"
+
+env:
+  - REDMINE_VER=3.4-stable; TZ=UTC
+  - REDMINE_VER=4.1-stable; TZ=Europe/Moscow
+  - REDMINE_VER=4.1-stable; TZ=UTC
+  - REDMINE_VER=4.1-stable; TZ=Europe/Dublin
+  - REDMINE_VER=5.1-stable; TZ=Europe/Moscow
+  - REDMINE_VER=5.1-stable; TZ=UTC
+  - REDMINE_VER=5.1-stable; TZ=Europe/Dublin
+  - REDMINE_VER=6.1-stable; TZ=Europe/Moscow
+  - REDMINE_VER=6.1-stable; TZ=UTC
+  - REDMINE_VER=6.1-stable; TZ=Europe/Dublin
+
+matrix:
+  exclude:
+  - rvm: 3.3.10
+    env: REDMINE_VER=6.1-stable; TZ=UTC
+
+branches:
+  only:
+    - master
+    - develop
+
+install: "echo skip bundle install"
+
+before_script:
+  - psql -c 'create database travis_ci_test;' -U postgres
+
+script:
+  - export TESTSPACE=`pwd`/testspace
+  - export NAME_OF_PLUGIN=redmine_recurring_tasks
+  - export PATH_TO_PLUGIN=`pwd`
+  - export PATH_TO_REDMINE=$TESTSPACE/redmine
+  - mkdir $TESTSPACE
+  - cp test/support/* $TESTSPACE/
+  - bash -x ./travis.sh
