@@ -144,8 +144,20 @@ class RecurringTask < ActiveRecord::Base
 
   # @return [Boolean] boolean result of copy issue and save of schedule last try timestamp
   def execute(associations = nil)
+    if respond_to?(:skip_if_open?) && skip_if_open?
+      last_rel = IssueRelation.where(issue_from_id: issue_id, relation_type: IssueRelation::TYPE_COPIED_TO).order(id: :desc).first
+      if last_rel&.issue_to && !last_rel.issue_to.closed?
+        return false
+      end
+    end
+
     self.last_try_at = Time.now
     copy_issue(associations) && save
+    update_column(:last_error, nil) if has_attribute?(:last_error)
+    true
+  rescue StandardError => e
+    update_column(:last_error, e.message) if has_attribute?(:last_error)
+    raise
   end
 
   # @return [Symbol] return :month_days if any month days are present, else :week_days

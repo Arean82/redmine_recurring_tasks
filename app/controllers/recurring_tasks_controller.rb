@@ -57,7 +57,7 @@ class RecurringTasksController < ApplicationController
   private
 
   def recurring_task_params
-    params.require(:recurring_task).permit(:sunday, :monday, :tuesday, :wednesday,
+    params.require(:recurring_task).permit(:skip_if_open, :sunday, :monday, :tuesday, :wednesday,
                                            :thursday, :friday, :saturday, :time, :tracker_id, :client_run_type,
                                            months: [], month_days: [])
   end
