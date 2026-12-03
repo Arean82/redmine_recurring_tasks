@@ -1,4 +1,5 @@
 class RecurringTasksController < ApplicationController
+  accept_api_auth :run_now, :create, :update, :destroy
   before_action :set_schedule, only: [:edit, :destroy, :update]
   before_action :set_issue, except: [:run_now]
   before_action :check_permission, except: [:run_now]
